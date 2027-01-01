@@ -1,0 +1,16 @@
+# picX backend — pinned, verified dependency versions (Python 3.12)
+Django==5.2.20
+djangorestframework==3.18.3
+django-filter==26.2
+drf-spectacular==0.30.0
+channels==4.3.2
+channels-redis==4.3.0
+psycopg[binary]==3.3.11
+django-cors-headers==4.9.0
+python-dotenv==1.2.5
+redis==8.2.1
+uvicorn[standard]==0.58.0
+gunicorn==27.0.1
+whitenoise==6.12.0
+django-storages==1.14.6
+boto3==1.45.11
