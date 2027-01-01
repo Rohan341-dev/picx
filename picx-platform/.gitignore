@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+build/
+.next/
+out/
+.expo/
+expo-env.d.ts
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Django
+apps/backend/staticfiles/
+apps/backend/media/
+apps/backend/*.log
+
+# Environment (never commit real secrets)
+.env
+.env.*
+!.env.example
+apps/backend/.env
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Logs & coverage
+*.log
+coverage/
+.nyc_output/
+
+# Docker volumes (local)
+infrastructure/docker/.data/

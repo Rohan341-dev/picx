@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --picx-brand-50: #eff6ff;
+  --picx-brand-100: #dbeafe;
+  --picx-brand-200: #bfdbfe;
+  --picx-brand-300: #93c5fd;
+  --picx-brand-400: #60a5fa;
+  --picx-brand-500: #3b82f6;
+  --picx-brand-600: #2563eb;
+  --picx-brand-700: #1d4ed8;
+  --picx-brand-800: #1e40af;
+  --picx-brand-900: #1e3a8a;
+  --picx-brand-950: #172554;
+}
+
+@theme inline {
+  --color-brand-50: var(--picx-brand-50);
+  --color-brand-100: var(--picx-brand-100);
+  --color-brand-200: var(--picx-brand-200);
+  --color-brand-300: var(--picx-brand-300);
+  --color-brand-400: var(--picx-brand-400);
+  --color-brand-500: var(--picx-brand-500);
+  --color-brand-600: var(--picx-brand-600);
+  --color-brand-700: var(--picx-brand-700);
+  --color-brand-800: var(--picx-brand-800);
+  --color-brand-900: var(--picx-brand-900);
+  --color-brand-950: var(--picx-brand-950);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  font-family: var(--font-sans);
+  background-color: #ffffff;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background-color: #020617;
+  color: #e2e8f0;
+}
+
+@layer components {
+  .picx-focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
+  }
+  .dark .picx-focus-ring {
+    @apply ring-offset-slate-950;
+  }
+}

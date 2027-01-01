@@ -1,0 +1,24 @@
+{
+  "name": "picx-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "picX — privacy-focused cross-platform messaging platform (web, Android, iOS).",
+  "packageManager": "pnpm@11.5.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:backend": "bash scripts/dev-backend.sh",
+    "dev:web": "pnpm --filter @picx/web dev",
+    "dev:mobile": "pnpm --filter @picx/mobile start",
+    "build:web": "pnpm --filter @picx/web build",
+    "start:web": "pnpm --filter @picx/web start",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test:backend": "bash scripts/test-backend.sh",
+    "migrate": "bash scripts/migrate.sh"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
