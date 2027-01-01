@@ -32,7 +32,7 @@ export const Colors = {
   },
 } as const;
 
-export type ThemeColors = (typeof Colors)['light'];
+export type ThemeColors = Record<keyof typeof Colors.light, string>;
 
 export const Spacing = {
   half: 2,

@@ -1,0 +1,26 @@
+# picX backend image — Python 3.12, Django + DRF + Channels (ASGI).
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY apps/backend/requirements.txt /app/requirements.txt
+RUN pip install -r /app/requirements.txt
+
+COPY apps/backend /app
+
+RUN useradd --create-home --uid 10001 picx \
+    && chown -R picx:picx /app
+USER picx
+
+EXPOSE 8000
+
+# Migrate on boot (idempotent), then serve ASGI so WebSockets work.
+CMD ["sh", "-c", "python manage.py migrate --noinput && uvicorn picx_backend.asgi:application --host 0.0.0.0 --port 8000"]

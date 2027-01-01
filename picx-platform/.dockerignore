@@ -1,0 +1,22 @@
+# Keep the Docker build context small and free of local artifacts.
+.git
+node_modules
+**/node_modules
+.venv
+**/.venv
+.next
+**/.next
+.expo
+**/.expo
+dist
+**/dist
+dist-validate
+**/dist-validate
+.env
+**/.env
+!.env.example
+apps/backend/staticfiles
+apps/backend/media
+**/__pycache__
+*.log
+.DS_Store

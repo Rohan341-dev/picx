@@ -1,0 +1,34 @@
+# picX web image — Next.js App Router production server.
+FROM node:22-alpine AS build
+
+RUN corepack enable
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .npmrc ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/api-types/package.json packages/api-types/package.json
+COPY packages/design-tokens/package.json packages/design-tokens/package.json
+COPY packages/shared-utils/package.json packages/shared-utils/package.json
+COPY packages/validation/package.json packages/validation/package.json
+RUN pnpm install --frozen-lockfile
+
+COPY packages packages
+COPY apps/web apps/web
+
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+ARG NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws/v1
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
+
+RUN pnpm --filter @picx/web build
+
+FROM node:22-alpine AS runner
+RUN corepack enable
+WORKDIR /app
+
+COPY --from=build /app /app
+
+ENV NODE_ENV=production
+EXPOSE 3000
+
+CMD ["pnpm", "--filter", "@picx/web", "start"]

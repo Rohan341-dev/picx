@@ -1,0 +1,81 @@
+# picX Docker Compose stack.
+#
+# Docker is OPTIONAL for local development: the backend also runs against the
+# native Homebrew PostgreSQL/Redis services (see docs/DEVELOPMENT.md).
+# This file exists for contributors and deployments that do use Docker.
+
+name: picx
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: picx
+      POSTGRES_PASSWORD: ${PICX_DB_PASSWORD:-picx_dev_password}
+      POSTGRES_DB: picx
+    ports:
+      - "5432:5432"
+    volumes:
+      - picx-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U picx -d picx"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - picx-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.backend
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      PICX_DB_NAME: picx
+      PICX_DB_USER: picx
+      PICX_DB_PASSWORD: ${PICX_DB_PASSWORD:-picx_dev_password}
+      PICX_DB_HOST: postgres
+      PICX_DB_PORT: "5432"
+      PICX_REDIS_URL: redis://redis:6379/0
+      PICX_CHANNEL_LAYER: redis
+      PICX_CORS_ALLOWED_ORIGINS: ${PICX_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/v1}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  picx-postgres-data:
+  picx-redis-data:
