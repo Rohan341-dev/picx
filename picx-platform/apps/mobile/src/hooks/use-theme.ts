@@ -1,14 +1,15 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Theme helpers for the mobile app.
  */
-
-import { Colors } from '@/constants/theme';
+import { Colors, type ThemeColors } from '@/theme/brand';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+export { BorderRadius } from '@/theme/brand';
 
-  return Colors[theme];
+export function useThemeColors(): ThemeColors {
+  const scheme = useColorScheme();
+  return scheme === 'dark' ? Colors.dark : Colors.light;
 }
+
+/** Alias used by the themed-* components. */
+export const useTheme = useThemeColors;
