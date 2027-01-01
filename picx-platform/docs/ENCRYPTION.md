@@ -36,7 +36,7 @@ encrypts before upload, server-side enforcement that private
 conversations only ever store ciphertext, and the multi-device story.
 Until those exist, treat the database as trusted infrastructure.
 
-## Target design (next phase — not implemented)
+## Target design (server side implemented; client crypto not)
 
 Private (direct) conversations must use an audited implementation of the
 **Signal Protocol** (X3DH/Double Ratchet + Sesame for multi-device), via a
@@ -45,22 +45,27 @@ implementations — **never hand-rolled cryptography**.
 
 Planned shape:
 
-1. **Key distribution**
+1. **Key distribution** — implemented server-side:
    - Each device registers a signed prekey + one-time prekeys with the
-     server (`devices` app already holds the per-device rows).
+     server (`POST /devices/`, `POST /devices/{id}/signed-prekey/`,
+     `POST /devices/{id}/prekeys/`).
+   - Peers fetch `GET /users/{username}/prekey-bundle/` (one-time keys
+     are consumed atomically).
    - The server relays keys but does not hold private key material.
-2. **Message flow**
+2. **Message flow** — implemented server-side, client crypto pending:
    - Client encrypts the payload locally → POST
-     `/conversations/{id}/messages/` with ciphertext + per-session metadata.
-   - Server **persists first**, then broadcasts the opaque ciphertext over
-     the conversation WebSocket. The server cannot read the plaintext.
+     `/conversations/{id}/messages/` (or WS `message.new`) with
+     ciphertext + `content_type: application/vnd.picx.ciphertext` +
+     per-session metadata.
+   - Server **persists first**, then broadcasts the opaque ciphertext
+     over the conversation WebSocket. The server does not interpret the
+     body — but nothing yet *forces* private chats to be ciphertext.
    - Receipts (delivered/read) are separate control messages, not
      plaintext leakage.
-3. **Schema impact (expected)**
-   - `messages_message.body` becomes base64/hex ciphertext; add columns for
-     ciphertext type, sender device id, and ratchet metadata.
-   - Message history sync for new devices requires key backup/transfer —
-     an explicit design decision to be documented before implementation.
+3. **Schema impact** — done: `content_type`, `sender_device` and
+   `ratchet_metadata` columns exist on `messages_message`.
+   Message history sync for new devices requires key backup/transfer —
+   an explicit design decision to be documented before implementation.
 4. **Group messages**
    - Sender-keys or MLS — decision to be made and documented before any
      group encryption code is written.
