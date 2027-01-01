@@ -25,7 +25,8 @@ WebSocket base (development): `ws://localhost:8000/ws/v1`
 `details` may also be an object mapping fields to message lists (used by
 validation failures), e.g. `{"username": ["A user with that username already exists."]}`.
 
-- **Pagination** — list endpoints (future) use DRF page pagination:
+- **Pagination** — message history uses a `before` cursor (see below);
+  other list endpoints use DRF page pagination:
   `{count, next, previous, results}`.
 
 ## Implemented endpoints
@@ -89,6 +90,127 @@ Authenticated. Returns the current `UserDTO`.
 Authenticated. Partial update of editable fields
 (`username`, `email`, `phone_number`).
 
+### `GET/POST /conversations/`
+
+Authenticated.
+
+- `GET` — conversations the caller actively participates in, newest
+  first, each with its active `participants` (`user`, `username`,
+  `joined_at`, `last_read_at`).
+- `POST` — start (or fetch) a direct conversation:
+
+```json
+{"conversation_type": "direct", "username": "bob"}
+```
+
+`201` when created, `200` when an existing direct conversation with the
+same user is returned (idempotent — no duplicates, even under
+concurrency). `400` for self-conversations, unknown usernames, or
+`conversation_type: "group"` (groups are not implemented yet).
+
+### `GET /conversations/{id}/`
+
+Authenticated participant only. Returns the conversation or `404`
+(non-members always get `404`, never a existence leak).
+
+### `GET /conversations/{id}/messages/`
+
+Authenticated participant only. Returns message history **oldest-first**
+with an `oldest_cursor` for further paging:
+
+```json
+{"results": [ … ], "oldest_cursor": "uuid"}
+```
+
+Optional `?before={message_id}` returns messages strictly older than the
+given message (cursor from another conversation → `400`).
+
+`MessageDTO` fields: `id`, `conversation`, `sender`, `sender_device`,
+`client_message_id`, `kind`, `body`, `content_type`, `created_at`,
+`edited_at`. When `content_type` is `application/vnd.picx.ciphertext`
+the `body` is opaque ciphertext the server cannot read.
+
+### `POST /conversations/{id}/messages/`
+
+Authenticated participant only. Persist-then-broadcast: the message is
+written first, then pushed to every connected participant socket on
+`ws/v1/conversations/{id}/`.
+
+```json
+{
+  "client_message_id": "client-generated-uuid",
+  "kind": "text",
+  "body": "…",
+  "content_type": "application/vnd.picx.ciphertext",
+  "sender_device": "optional-device-uuid"
+}
+```
+
+- `client_message_id` is required and idempotent per sender: a repeat
+  returns `200` with the original message (no duplicate row, no
+  re-broadcast). Reusing an id from another conversation → `400`.
+- `sender_device` must be one of the caller's registered devices → `400`
+  otherwise.
+- `201` on create, `200` on idempotent replay.
+
+### `GET/POST /devices/`
+
+Authenticated.
+
+- `GET` — the caller's devices.
+- `POST` — register (or update, keyed on `device_id`) a device:
+
+```json
+{
+  "platform": "android",
+  "device_id": "installation-uuid",
+  "identity_key": "base64-public-identity-key",
+  "registration_id": 42,
+  "push_token": "…",
+  "app_version": "1.0.0"
+}
+```
+
+### `POST /devices/{id}/signed-prekey/`
+
+Authenticated device owner only. `{key_id, public_key, signature}` —
+upserts the signed prekey for that `key_id`.
+
+### `GET/POST /devices/{id}/prekeys/`
+
+Authenticated device owner only.
+
+- `POST` — upload a batch of one-time prekeys:
+  `{"keys": [{"key_id": 1, "public_key": "…"}, …]}` (≤ 100, unique
+  `key_id`s; existing ids are not re-created). Returns
+  `{created, remaining}`.
+- `GET` — `{remaining}` unconsumed one-time prekeys.
+
+### `GET /users/{username}/prekey-bundle/`
+
+Authenticated; cannot fetch your own bundle (`400`), unknown user `404`,
+user with no usable keys `404`. Returns **public material only**, per
+device:
+
+```json
+{
+  "username": "alice",
+  "devices": [
+    {
+      "device_id": "uuid",
+      "platform": "android",
+      "identity_key": "…",
+      "registration_id": 42,
+      "signed_prekey": {"key_id": 1, "public_key": "…", "signature": "…"},
+      "one_time_prekey": {"key_id": 10, "public_key": "…"}
+    }
+  ]
+}
+```
+
+Each fetch atomically **consumes** one one-time prekey per device (they
+are single-use); once exhausted `one_time_prekey` is `null`.
+
 ## WebSocket protocol
 
 ### `ws/v1/system/` (implemented)
@@ -114,22 +236,43 @@ Anything else → `{"type":"error","code":"unknown_message_type",…}`.
 Connections without a browser `Origin` header, or with an origin outside
 `ALLOWED_HOSTS`, are rejected (403) by `AllowedHostsOriginValidator`.
 
-## Planned endpoints (not implemented yet)
+### `ws/v1/conversations/{id}/?token=<auth-token>` (implemented)
 
-These are contract placeholders for the messaging phase — they do **not**
-exist today and no client should call them yet:
+Authenticated conversation channel. The DRF token is passed as a query
+parameter; the origin check above applies as well. Close codes:
 
-- `GET/POST /conversations/`, `GET /conversations/{id}/`
-- `GET /conversations/{id}/messages/` (paginated history)
-- `POST /conversations/{id}/messages/` (send; server persists, then
-  broadcasts on `ws/v1/conversations/{id}/`)
+| Code   | Meaning                              |
+| ------ | ------------------------------------ |
+| `4400` | invalid conversation id              |
+| `4401` | missing/invalid token                |
+| `4403` | not an active participant            |
+
+On connect the server sends:
+
+```json
+{"type": "chat.welcome", "conversation_id": "uuid", "user_id": "uuid"}
+```
+
+Client → server:
+
+| Message | Behaviour |
+| ------- | --------- |
+| `{"type":"message.new","client_message_id":"…","body":"…","content_type":"…","sender_device":"…"}` | Persisted first; on success broadcast to all participants as `chat.message`. Repeat ids get `chat.message.duplicate` (no re-broadcast). Validation failures get `{"type":"error","code":"validation_error",…}`. |
+| `{"type":"typing.start"}` / `{"type":"typing.stop"}` | Relayed to other participants as `chat.typing` (never echoed to sender). |
+| `{"type":"receipt.update","last_read_at":"ISO-8601"}` | Persists the caller's `last_read_at`, then broadcasts `chat.receipt`. |
+| `{"type":"ping"}` | `{"type":"pong","server_time":"…"}`. |
+
+Server → client: `chat.welcome`, `chat.message`,
+`chat.message.duplicate`, `chat.typing`, `chat.receipt`, `pong`,
+`error`. Sender identity always comes from the authenticated socket —
+client-supplied sender fields are ignored.
+
+## Still not implemented
+
 - `POST /contacts/`, `GET /contacts/`
-- `POST /devices/` (push token registration)
 - `GET/PATCH /privacy/`
-
-The corresponding DTOs already exist in `@picx/api-types`
-(`ConversationDTO`, `MessageDTO`) so clients can be typed ahead of the
-implementation, but the routes return 404 today.
+- group conversations (`conversation_type: "group"` is rejected)
+- attachments upload, notifications delivery
 
 ## OpenAPI
 
