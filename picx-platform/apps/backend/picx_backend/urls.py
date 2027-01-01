@@ -1,11 +1,19 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.devices.views import PreKeyBundleView
 from picx_backend.health import HealthCheck
 
 api_v1_patterns = [
     path("health/", HealthCheck.as_view(), name="health"),
     path("auth/", include("apps.authentication.urls")),
+    path("conversations/", include("apps.conversations.urls")),
+    path("devices/", include("apps.devices.urls")),
+    path(
+        "users/<str:username>/prekey-bundle/",
+        PreKeyBundleView.as_view(),
+        name="prekey-bundle",
+    ),
 ]
 
 urlpatterns = [
