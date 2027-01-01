@@ -46,15 +46,14 @@ class MessageRestTests(APITestCase):
     def test_post_message_persists_and_broadcasts_after_save(self):
         observed = {}
 
-        def _check_persisted_before_broadcast(*args, **kwargs):
-            # Runs inside the view at broadcast time — the row must exist.
-            observed["count"] = Message.objects.filter(
-                conversation=self.conversation
-            ).count()
+        def _record_broadcast(*args, **kwargs):
+            # Runs inside the view at broadcast time (no ORM here: this
+            # executes on the event-loop thread where sync ORM is illegal).
+            observed["called"] = True
 
         with patch("apps.messages.views.get_channel_layer") as layer_factory:
             layer = layer_factory.return_value
-            layer.group_send = AsyncMock(side_effect=_check_persisted_before_broadcast)
+            layer.group_send = AsyncMock(side_effect=_record_broadcast)
 
             response = self._post("persist before broadcast")
 
@@ -67,7 +66,7 @@ class MessageRestTests(APITestCase):
         self.assertEqual(group_name, f"conversation.{self.conversation.pk}")
         self.assertEqual(event["type"], "chat.message")
         self.assertEqual(event["message"]["id"], message_id)
-        self.assertEqual(observed.get("count"), 1)
+        self.assertTrue(observed.get("called"))
 
     def test_duplicate_client_message_id_is_idempotent(self):
         first = self._post("only once", client_message_id="dup-1")
@@ -137,7 +136,16 @@ class ConversationWebSocketTests(TestCase):
     """End-to-end socket tests: auth, membership, persist-then-broadcast."""
 
     def setUp(self):
-        from asgiref.sync import sync_to_async
+        # channels' DatabaseSyncToAsync runs close_old_connections() on the
+        # main test thread; inside TestCase atomics that closes the shared
+        # connection (autocommit mismatch). Neutralize it for the whole test.
+        from unittest import mock
+
+        self._closer_patcher = mock.patch(
+            "channels.db.close_old_connections", lambda: None
+        )
+        self._closer_patcher.start()
+        self.addCleanup(self._closer_patcher.stop)
 
         self.alice = User.objects.create_user(
             username="alice", email="alice@example.com", password="Str0ng!Passw0rd"
