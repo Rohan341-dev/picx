@@ -20,6 +20,9 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from apps.conversations.models import ConversationParticipant
 
+from picx_backend.presence import remove as presence_remove
+from picx_backend.presence import touch as presence_touch
+
 from .services import create_message, message_event
 from .views import conversation_group_name
 
@@ -53,6 +56,7 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
         self.user = user
         self.group_name = conversation_group_name(self.conversation_id)
         await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await database_sync_to_async(presence_touch)(user.pk)
         await self.accept()
         await self.send_json(
             {
@@ -75,9 +79,12 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
             )
         except Token.DoesNotExist:
             return None
+        if token.user.status != "active":
+            return None
         return token.user
 
     async def receive_json(self, content, **kwargs):
+        await database_sync_to_async(presence_touch)(self.user.pk)
         message_type = content.get("type")
 
         if message_type == "message.new":
@@ -114,6 +121,9 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
             return
         if not isinstance(body, str) or not body:
             await self._send_error("validation_error", "Message body cannot be empty.")
+            return
+        if self.user.status != "active":
+            await self._send_error("permission_denied", "Your account cannot send messages.")
             return
 
         try:
@@ -230,3 +240,5 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
             await self.channel_layer.group_discard(
                 self.group_name, self.channel_name
             )
+        if hasattr(self, "user"):
+            await database_sync_to_async(presence_remove)(self.user.pk)

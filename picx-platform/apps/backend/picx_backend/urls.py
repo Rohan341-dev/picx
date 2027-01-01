@@ -14,6 +14,8 @@ api_v1_patterns = [
         PreKeyBundleView.as_view(),
         name="prekey-bundle",
     ),
+    path("", include("apps.friends.urls")),
+    path("admin/", include("apps.adminpanel.urls")),
 ]
 
 urlpatterns = [

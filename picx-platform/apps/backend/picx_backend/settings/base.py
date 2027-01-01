@@ -85,6 +85,8 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.devices",
     "apps.privacy",
+    "apps.friends",
+    "apps.adminpanel",
 ]
 
 MIDDLEWARE = [
@@ -183,7 +185,7 @@ REST_FRAMEWORK = {
     "ALLOWED_VERSIONS": ["v1"],
     "VERSION_PARAM": "version",
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "picx_backend.auth.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [

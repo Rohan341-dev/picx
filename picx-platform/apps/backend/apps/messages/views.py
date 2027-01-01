@@ -58,6 +58,14 @@ class MessageListCreateView(generics.ListCreateAPIView):
         )
 
     def create(self, request, *args, **kwargs):
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        if request.user.status != User.Status.ACTIVE:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("Your account cannot send messages.")
+
         conversation = self._get_conversation_or_404()
         serializer = CreateMessageSerializer(
             data=request.data, context={"request": request}

@@ -86,6 +86,16 @@ class LoginView(APIView):
                 },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+        if user.status == User.Status.SUSPENDED:
+            return Response(
+                {
+                    "error": {
+                        "code": "account_suspended",
+                        "details": "This account has been suspended.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return Response(_token_payload(user), status=status.HTTP_200_OK)
 
 

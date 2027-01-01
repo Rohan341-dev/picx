@@ -248,3 +248,162 @@ export const WS_CLOSE_CODES = {
 
 export type WebSocketClientMessage = SystemClientMessage;
 export type WebSocketServerMessage = SystemServerMessage;
+
+// ---------------------------------------------------------------------------
+// Friends / discovery / blocking / reports
+// ---------------------------------------------------------------------------
+
+export type FriendshipStatus =
+  | "self"
+  | "none"
+  | "request_sent"
+  | "request_received"
+  | "friends"
+  | "blocked"
+  | "blocked_by_them";
+
+/** Public discovery payload — never contains email. */
+export interface PublicUserDTO {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+  friendship_status: FriendshipStatus;
+}
+
+export type FriendRequestStatus = "pending" | "accepted" | "rejected" | "cancelled";
+
+export interface FriendRequestDTO {
+  id: string;
+  sender: PublicUserDTO;
+  recipient: PublicUserDTO;
+  status: FriendRequestStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FriendDTO {
+  user: Omit<PublicUserDTO, "friendship_status">;
+  since: string;
+}
+
+export type ReportReason = "spam" | "harassment" | "impersonation" | "scam" | "other";
+
+export interface CreateReportRequest {
+  username: string;
+  reason: ReportReason;
+  details?: string;
+}
+
+export interface UserReportDTO {
+  id: string;
+  reporter_username: string;
+  reported_username: string;
+  reason: ReportReason;
+  details: string;
+  status: "open" | "reviewing" | "resolved" | "dismissed";
+  created_at: string;
+  updated_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Super Admin
+// ---------------------------------------------------------------------------
+
+export type AdminPermissionCodename =
+  | "dashboard.view"
+  | "accounts.view"
+  | "accounts.view_email"
+  | "accounts.manage"
+  | "accounts.verify"
+  | "reports.view"
+  | "reports.manage"
+  | "audit.view"
+  | "roles.manage";
+
+export interface AdminLoginRequest {
+  username: string;
+  password: string;
+  totp_code?: string;
+}
+
+export interface AdminSessionDTO {
+  id: string;
+  username: string;
+  roles: { name: string; label: string }[];
+  permissions: string[];
+  mfa_enabled: boolean;
+}
+
+export interface AdminLoginResponse {
+  token: string;
+  admin: AdminSessionDTO;
+}
+
+export interface AdminAccountDTO {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+  status: "active" | "restricted" | "suspended";
+  is_email_verified: boolean;
+  created_at: string;
+  last_active_at: string | null;
+  /** Null unless the admin holds `accounts.view_email`. */
+  email: string | null;
+}
+
+export interface AdminAccountDetailDTO extends AdminAccountDTO {
+  phone_number: string;
+  is_staff: boolean;
+  devices: {
+    id: string;
+    platform: "android" | "ios" | "web";
+    device_id: string;
+    app_version: string;
+    last_seen_at: string | null;
+    created_at: string;
+  }[];
+  open_reports: number;
+}
+
+export interface AdminDashboardDTO {
+  total_accounts: number;
+  active_accounts: number;
+  new_registrations: number;
+  online_users: number;
+  total_conversations: number;
+  total_groups: number;
+  pending_reports: number;
+  suspended_accounts: number;
+  restricted_accounts: number;
+  service_health: { database: "ok" | "error"; redis: "ok" | "error" };
+  server_time: string;
+}
+
+export interface AdminReportDTO {
+  id: string;
+  reporter: { id: string; username: string };
+  reported: { id: string; username: string };
+  reason: ReportReason;
+  details: string;
+  status: "open" | "reviewing" | "resolved" | "dismissed";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminAuditLogDTO {
+  id: string;
+  actor: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  metadata: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface MfaSetupDTO {
+  secret: string;
+  otpauth_url: string;
+}

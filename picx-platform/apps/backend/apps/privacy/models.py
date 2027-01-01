@@ -24,6 +24,12 @@ class PrivacySetting(models.Model):
         choices=Visibility.choices,
         default=Visibility.EVERYONE,
     )
+    who_can_message = models.CharField(
+        max_length=16,
+        choices=Visibility.choices,
+        default=Visibility.CONTACTS,
+        help_text="Who may open a direct conversation with this user.",
+    )
     read_receipts_enabled = models.BooleanField(default=True)
     typing_indicators_enabled = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -3,10 +3,18 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
+from apps.friends.models import Friendship
+from apps.friends.services import friendship_status
+
 from .models import Conversation, ConversationParticipant
 from .services import get_or_create_direct_conversation
 
 User = get_user_model()
+
+
+def make_friends(a, b):
+    low, high = Friendship.canonical_pair(a.pk, b.pk)
+    Friendship.objects.get_or_create(user_a_id=low, user_b_id=high)
 
 
 class DirectConversationTests(APITestCase):
@@ -20,6 +28,7 @@ class DirectConversationTests(APITestCase):
         self.carol = User.objects.create_user(
             username="carol", email="carol@example.com", password="Str0ng!Passw0rd"
         )
+        make_friends(self.alice, self.bob)
         self.client.force_authenticate(user=self.alice)
 
     def test_create_direct_conversation(self):
@@ -67,6 +76,36 @@ class DirectConversationTests(APITestCase):
             "/api/v1/conversations/", {"username": "alice"}, format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_non_friend_cannot_start_chat(self):
+        # alice & bob are friends in setUp; carol is not.
+        response = self.client.post(
+            "/api/v1/conversations/", {"username": "carol"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("friend", str(response.json()).lower())
+
+    def test_blocked_user_cannot_be_chatted(self):
+        from apps.privacy.models import BlockedUser
+
+        make_friends(self.alice, self.carol)
+        BlockedUser.objects.create(blocker=self.carol, blocked=self.alice)
+        response = self.client.post(
+            "/api/v1/conversations/", {"username": "carol"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_who_can_message_nobody_blocks_new_chat(self):
+        from apps.privacy.models import PrivacySetting
+
+        make_friends(self.alice, self.carol)
+        policy, _ = PrivacySetting.objects.get_or_create(user=self.carol)
+        policy.who_can_message = PrivacySetting.Visibility.NOBODY
+        policy.save()
+        response = self.client.post(
+            "/api/v1/conversations/", {"username": "carol"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_unknown_username_rejected(self):
         response = self.client.post(
