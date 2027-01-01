@@ -13,11 +13,28 @@ current, honest state and the plan for the real thing.
 | Server-side storage  | PostgreSQL on-disk encryption is whatever the operator provides (disk/volume encryption). Not application-managed. |
 | Tokens               | Auth tokens are opaque random strings stored server-side; mobile keeps them in Keychain/Keystore (`expo-secure-store`). |
 | Passwords            | Django PBKDF2-HMAC-SHA256 with per-user salt.                           |
-| **Private messages** | **Stored as readable text on the server** (`messages_message.body`). Not private from the server operator. |
+| **Private messages** | **Stored as readable text on the server by default** (`messages_message.body`). Not private from the server operator. The schema and API now *support* opaque ciphertext (see below), but no client encrypts yet. |
 
-The `messages_message.body` column is a plain `TextField`. It exists to
-carry the future ciphertext, but today it carries plaintext. Treat the
-database as trusted infrastructure until E2EE ships.
+### Schema/API foundation that now exists (not yet E2EE)
+
+- `messages_message` has `content_type`, `sender_device` and
+  `ratchet_metadata` columns. Clients may send
+  `content_type: "application/vnd.picx.ciphertext"` with an opaque
+  `body`; the server stores and relays it without interpreting it.
+- `devices_device` holds a per-device public `identity_key`;
+  `devices_signed_prekey` and `devices_one_time_prekey` hold public
+  prekey material.
+- Key-distribution endpoints are live: device registration,
+  signed-prekey and one-time-prekey upload, and
+  `GET /users/{username}/prekey-bundle/` (consumes one one-time prekey
+  per fetch). The server relays public keys only and never receives
+  private key material.
+
+What is **still missing** before this is E2EE: a client-side audited
+Signal Protocol implementation (X3DH/Double Ratchet) that actually
+encrypts before upload, server-side enforcement that private
+conversations only ever store ciphertext, and the multi-device story.
+Until those exist, treat the database as trusted infrastructure.
 
 ## Target design (next phase — not implemented)
 
