@@ -79,8 +79,10 @@ Browser / mobile app
  (durable state)    (channel layer, ephemeral)
 ```
 
-- REST responses are persisted **before** any realtime fan-out (enforced by
-  the API design; the fan-out consumers arrive with the messaging phase).
+- REST responses are persisted **before** any realtime fan-out: message
+  creation writes to PostgreSQL inside a transaction, then fans out on the
+  channel layer (`apps/messages/services.py` is the single write path used
+  by both REST and WebSocket).
 - WebSockets terminate on the same ASGI app (`ProtocolTypeRouter`), so a
   single process serves HTTP and WS.
 
@@ -90,10 +92,15 @@ Browser / mobile app
 
 - `ws/v1/system/` → `SystemConsumer`: `hello` on connect, `ping`/`pong`
   heartbeat, `server_info`. Origin-checked via `AllowedHostsOriginValidator`.
+- `ws/v1/conversations/{id}/` → `ConversationConsumer` (in the `messages`
+  app): token-authenticated (`?token=`), participant-only (4401/4403 close
+  codes). Handles `message.new` (persist → group broadcast as
+  `chat.message`, idempotent on `client_message_id`), `typing.*` and
+  `receipt.update` (persists `last_read_at`, broadcasts `chat.receipt`).
+  Fan-out group: `conversation.{uuid}` via the Redis channel layer.
 
-Conversation delivery, typing indicators and receipts are **not implemented
-yet**; they will live in the `messages`/`conversations` apps and reuse the
-same channel-layer infrastructure.
+Sender identity always comes from the authenticated socket; the REST and
+WS paths share `apps/messages/services.create_message`.
 
 ## Configuration
 

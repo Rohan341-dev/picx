@@ -73,7 +73,10 @@ Constraints: `UNIQUE(owner_id, contact_id)`, `CHECK (owner_id <> contact_id)`.
 | sender_id         | FK → user, nullable (system messages)             |
 | client_message_id | client-generated id for idempotent sends          |
 | kind              | `text` \| `media` \| `system`                     |
-| body              | payload text (see docs/ENCRYPTION.md for E2EE)    |
+| body              | payload text or opaque ciphertext (see docs/ENCRYPTION.md) |
+| content_type      | default `text/plain`; `application/vnd.picx.ciphertext` for E2EE payloads |
+| sender_device_id  | FK → devices_device, nullable (SET_NULL)          |
+| ratchet_metadata  | nullable JSONB; per-session ratchet header        |
 | created_at / edited_at / deleted_at | soft-delete + edit support        |
 
 `UNIQUE(sender_id, client_message_id)` — retries cannot duplicate a
@@ -104,8 +107,21 @@ timestamps.
 ### `devices_device`
 
 `id (uuid)`, `user_id`, `platform` (`android`|`ios`|`web`),
-`device_id`, `push_token`, `app_version`, `last_seen_at`, timestamps.
+`device_id`, `identity_key` (public, base64), `registration_id`,
+`push_token`, `app_version`, `last_seen_at`, timestamps.
 `UNIQUE(user_id, device_id)`, index on `push_token`.
+
+### `devices_signed_prekey`
+
+`id (uuid)`, `device_id` FK, `key_id`, `public_key`, `signature`,
+`created_at`. `UNIQUE(device_id, key_id)` — re-upload replaces.
+
+### `devices_one_time_prekey`
+
+`id (uuid)`, `device_id` FK, `key_id`, `public_key`, `consumed_at`
+(nullable), `created_at`. `UNIQUE(device_id, key_id)`, index
+`(device_id, consumed_at)`. A row is consumed atomically when served
+from `GET /users/{username}/prekey-bundle/`.
 
 ### `privacy_setting`
 
