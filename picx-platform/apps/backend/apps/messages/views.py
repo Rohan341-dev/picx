@@ -18,7 +18,7 @@ def conversation_group_name(conversation_id) -> str:
     return f"conversation.{conversation_id}"
 
 
-class MessageListCreateView(generics.ListAPIView):
+class MessageListCreateView(generics.ListCreateAPIView):
     serializer_class = MessageSerializer
 
     def _get_conversation_or_404(self):
