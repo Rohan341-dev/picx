@@ -1,0 +1,143 @@
+# picX Database
+
+Engine: **PostgreSQL 18** (native service locally, `postgres:18-alpine` in
+Compose). Driver: `psycopg` 3. All timestamps are stored in UTC
+(`USE_TZ=True`).
+
+Connection is configured entirely through environment variables
+(`PICX_DB_NAME`, `PICX_DB_USER`, `PICX_DB_PASSWORD`, `PICX_DB_HOST`,
+`PICX_DB_PORT`). Local development database: `picx`; tests create
+`test_picx` (the `picx` role has `CREATEDB`).
+
+## Tables
+
+All tables below are created by committed migrations
+(`apps/*/migrations/0001_initial.py`).
+
+### `accounts_user`
+
+Custom user (`AUTH_USER_MODEL = accounts.User`), UUID primary key.
+
+| Column             | Type         | Notes                          |
+| ------------------ | ------------ | ------------------------------ |
+| id                 | uuid PK      | `default uuid4`                |
+| username           | varchar(150) | unique, indexed                |
+| email              | varchar(254) | unique                         |
+| phone_number       | varchar(32)  | optional                       |
+| is_email_verified  | boolean      | default false                  |
+| password           | varchar      | Django hash                     |
+| is_staff / is_active / is_superuser | boolean | Django defaults     |
+| created_at / updated_at | timestamptz |                            |
+| date_joined        | timestamptz  |                                |
+
+### `profiles_profile`
+
+1:1 with user (`related_name="profile"`), created automatically by a
+`post_save` signal on user creation.
+
+`user_id (UQ)`, `display_name`, `bio`, `avatar_url`, `status_text`,
+`created_at`, `updated_at`.
+
+### `contacts_contact`
+
+| Column      | Notes                                              |
+| ----------- | -------------------------------------------------- |
+| owner_id    | user who added the contact                         |
+| contact_id  | user being added                                   |
+| alias       | optional nickname                                  |
+| created_at  |                                                    |
+
+Constraints: `UNIQUE(owner_id, contact_id)`, `CHECK (owner_id <> contact_id)`.
+
+### `conversations_conversation`
+
+| Column           | Notes                                            |
+| ---------------- | ------------------------------------------------ |
+| id               | uuid PK                                          |
+| conversation_type| `direct` \| `group`                              |
+| created_by_id    | user (nullable, `SET_NULL`)                      |
+| created_at / updated_at |                                            |
+| last_message_at  | nullable; index `conv_last_msg_idx` on `-last_message_at` |
+
+### `conversations_participant`
+
+`conversation_id`, `user_id`, `joined_at`, `last_read_at`, `left_at`.
+`UNIQUE(conversation_id, user_id)`, index on `(user_id, conversation_id)`.
+
+### `messages_message` (app label `picx_messages`)
+
+| Column            | Notes                                             |
+| ----------------- | ------------------------------------------------- |
+| id                | uuid PK                                           |
+| conversation_id   | FK → conversations_conversation (CASCADE)         |
+| sender_id         | FK → user, nullable (system messages)             |
+| client_message_id | client-generated id for idempotent sends          |
+| kind              | `text` \| `media` \| `system`                     |
+| body              | payload text (see docs/ENCRYPTION.md for E2EE)    |
+| created_at / edited_at / deleted_at | soft-delete + edit support        |
+
+`UNIQUE(sender_id, client_message_id)` — retries cannot duplicate a
+message. Index `(conversation_id, created_at)`.
+
+### `attachments_attachment`
+
+`id (uuid)`, `message_id` FK, `storage_key` (object path),
+`original_name`, `content_type`, `size_bytes`, `checksum_sha256`,
+`width`, `height`, `created_at`. Index on `message_id`.
+
+### `groups_group_profile`
+
+1:1 with a group conversation: `name`, `description`, `avatar_url`,
+timestamps.
+
+### `groups_membership`
+
+`conversation_id`, `user_id`, `role` (`owner`|`admin`|`member`),
+`joined_at`, `muted_until`. `UNIQUE(conversation_id, user_id)`.
+
+### `notifications_notification`
+
+`id (uuid)`, `recipient_id`, `kind` (`message`|`contact_request`|
+`group_invite`|`system`), `title`, `body`, `data` (JSONB), `read_at`,
+`created_at`. Index `(recipient_id, read_at)`.
+
+### `devices_device`
+
+`id (uuid)`, `user_id`, `platform` (`android`|`ios`|`web`),
+`device_id`, `push_token`, `app_version`, `last_seen_at`, timestamps.
+`UNIQUE(user_id, device_id)`, index on `push_token`.
+
+### `privacy_setting`
+
+1:1 with user: `last_seen_visibility`, `avatar_visibility`
+(`everyone`|`contacts`|`nobody`), `read_receipts_enabled`,
+`typing_indicators_enabled`, `updated_at`. Created with the user via
+signal.
+
+### `privacy_blocked_user`
+
+`blocker_id`, `blocked_id`, `created_at`. `UNIQUE(blocker_id, blocked_id)`,
+`CHECK (blocker_id <> blocked_id)`.
+
+### Third-party tables
+
+`authtoken_token` (DRF token auth), `auth_*`, `django_admin_log`,
+`django_content_type`, `django_session` — stock Django/DRF migrations.
+
+## Relationship summary
+
+```
+User 1─1 Profile            User 1─1 PrivacySetting
+User 1─* Contact(owner)     User 1─* BlockedUser
+User 1─* ConversationParticipant ─* Conversation 1─1 GroupProfile
+Conversation 1─* Message 1─* Attachment
+Conversation 1─* GroupMembership ─* User
+User 1─* Notification       User 1─* Device
+```
+
+## Migration policy
+
+- Migrations are committed; never edit an applied migration — create a new
+  one.
+- `manage.py makemigrations` is run per change; `manage.py migrate` applies.
+- Local apply: `pnpm migrate` (wrapper around the backend venv).
