@@ -57,6 +57,8 @@ ALLOWED_HOSTS = env_list(
 # ---------------------------------------------------------------------------
 
 INSTALLED_APPS = [
+    # daphne must come first so `manage.py runserver` serves ASGI (WebSockets).
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
