@@ -58,13 +58,51 @@ done and reviewed.
   re-broadcast.
 - Conversation reads/writes are participant-checked on every REST call
   and WS connect; non-members receive 404 (no existence leak).
-- Block list (`privacy_blocked_user`) and per-user privacy settings exist
-  at the schema level but are **not yet enforced** on conversation
-  creation or messaging.
+- **Friendship + blocking are enforced**: direct conversations can only
+  be created between users with an accepted `Friendship` and no block in
+  either direction; blocked users are hidden from search, cannot send
+  friend requests, and cannot message each other. `who_can_message:
+  nobody` also refuses new conversations (403).
+- Account `status` enforcement: `suspended` accounts cannot log in, have
+  every token rejected (REST + WS) and are cleared from presence;
+  `restricted` accounts can log in but cannot send friend requests or
+  messages.
+- User discovery (`/users/search/`) never returns email, excludes
+  self/suspended/blocked pairs, and honours `avatar_visibility`.
+- Block list (`privacy_blocked_user`) and per-user privacy settings are
+  enforced at conversation creation and messaging (see above).
 - Error responses use a stable envelope; internal exceptions are not
   leaked (DRF/Django default handlers wrapped by
   `picx_backend.exceptions.api_exception_handler`).
 - Logging never records message bodies, tokens or key material.
+
+### Super Admin access control
+
+- Admins authenticate through a **dedicated** endpoint
+  (`POST /api/v1/admin/auth/login/`); ordinary user credentials are
+  rejected there with the same generic `invalid_credentials` error (no
+  way to probe which accounts are administrators).
+- Access is role-based: seeded roles `super_admin`, `moderator`,
+  `support` map to permission codenames (`dashboard.view`,
+  `accounts.view`, `accounts.view_email`, `accounts.manage`,
+  `accounts.verify`, `reports.view`, `reports.manage`, `audit.view`,
+  `roles.manage`). Every admin endpoint checks its module permission and
+  returns 403 without it; Django superusers implicitly hold all
+  permissions. New admins are provisioned only via the
+  `promote_admin` management command.
+- Optional **TOTP MFA** for admin logins (`mfa_setup`/`mfa_verify`;
+  secret stored on `adminprofile`); login requires the code when
+  enabled.
+- **Data minimisation for admins**: list/detail responses omit email
+  unless the admin holds `accounts.view_email`; devices are exposed as
+  hardware inventory only — admin APIs never return message bodies,
+  conversation contents or key material.
+- **Self/target protections**: admins cannot suspend/activate/restrict
+  themselves; only `super_admin` can modify accounts that hold the
+  `super_admin` role; suspension revokes every token and clears presence.
+- **Audit trail**: all admin mutations (login, suspend, activate,
+  restrict, verify, report transitions) are appended to
+  `admin_activity_log` with actor, target, metadata and IP address.
 
 ## Not yet implemented (planned, do not claim otherwise)
 
@@ -78,7 +116,9 @@ done and reviewed.
 - Refresh-token rotation / short-lived access tokens (current tokens are
   long-lived until logout; device-scoped revocation is planned with the
   `devices` app).
-- Rate limiting / brute-force lockout on auth endpoints.
+- Rate limiting / brute-force lockout on auth endpoints (including the
+  admin login — MFA helps but no lockout exists yet).
+- Rate limiting / lockout on friend-request and report submission.
 - Attachment scanning, MIME allow-listing and size enforcement.
 - Push-notification payload minimisation rules.
 - Independent security review / threat-model exercise.

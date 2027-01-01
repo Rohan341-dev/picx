@@ -1,13 +1,16 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/button';
 import { useThemeColors } from '@/hooks/use-theme';
 import { apiRequest } from '@/lib/api-client';
 import type { UserDTO } from '@picx/api-types';
 
 export default function ChatsScreen() {
   const colors = useThemeColors();
+  const router = useRouter();
   const [user, setUser] = useState<UserDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +40,21 @@ export default function ChatsScreen() {
         </View>
       ) : null}
 
+      <View style={styles.quickRow}>
+        <Button
+          label="Find Friends"
+          variant="secondary"
+          onPress={() => router.push('/(app)/friends')}
+          style={styles.quickButton}
+        />
+        <Button
+          label="Requests"
+          variant="secondary"
+          onPress={() => router.push('/(app)/requests')}
+          style={styles.quickButton}
+        />
+      </View>
+
       <View style={[styles.emptyCard, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
         <Text style={[styles.emptyTitle, { color: colors.text }]}>No conversations yet</Text>
         <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
@@ -53,6 +71,8 @@ const styles = StyleSheet.create({
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   username: { fontSize: 16, fontWeight: '700' },
   email: { fontSize: 14 },
+  quickRow: { flexDirection: 'row', gap: 12 },
+  quickButton: { flex: 1 },
   emptyCard: {
     borderWidth: 1,
     borderRadius: 14,

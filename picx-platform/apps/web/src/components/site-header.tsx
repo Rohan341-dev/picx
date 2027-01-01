@@ -11,6 +11,7 @@ import { cx } from "@picx/shared-utils";
 
 const NAV_ITEMS = [
   { href: "/chat", label: "Chats" },
+  { href: "/friends", label: "Friends" },
   { href: "/settings", label: "Settings" },
 ] as const;
 
@@ -30,13 +31,15 @@ export function SiteHeader() {
   }
 
   const isAuthPage = pathname === "/login" || pathname === "/register";
+  // The admin panel has its own session and navigation; keep the user header quiet.
+  const isAdminArea = pathname.startsWith("/admin");
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
         <div className="flex items-center gap-6">
           <Logo />
-          {authenticated ? (
+          {authenticated && !isAdminArea ? (
             <nav aria-label="Primary" className="hidden gap-1 sm:flex">
               {NAV_ITEMS.map((item) => (
                 <Link
@@ -58,7 +61,7 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {authenticated ? (
+          {isAdminArea ? null : authenticated ? (
             <button
               type="button"
               onClick={handleLogout}

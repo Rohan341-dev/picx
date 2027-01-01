@@ -1,12 +1,29 @@
 "use client";
 
 import { MessageSquareOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { Card, PageHeader } from "@/components/card";
 import { Spinner } from "@/components/spinner";
 import { apiRequest } from "@/lib/api-client";
 import type { UserDTO } from "@picx/api-types";
+
+/** Acknowledges `?conversation=<id>` — used when opening a chat from Friends. */
+function ConversationNotice() {
+  const searchParams = useSearchParams();
+  const conversationId = searchParams.get("conversation");
+  if (!conversationId) return null;
+  return (
+    <Card className="mb-6 border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-950">
+      <p className="text-sm text-brand-700 dark:text-brand-300">
+        Opened conversation{" "}
+        <span className="font-medium">{conversationId}</span>. End-to-end
+        encrypted messaging for it ships in the next phase.
+      </p>
+    </Card>
+  );
+}
 
 export default function ChatPage() {
   const [user, setUser] = useState<UserDTO | null>(null);
@@ -38,6 +55,10 @@ export default function ChatPage() {
           user ? `Signed in as ${user.username}` : undefined
         }
       />
+
+      <Suspense fallback={null}>
+        <ConversationNotice />
+      </Suspense>
 
       {error ? (
         <Card className="border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950">

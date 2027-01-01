@@ -269,10 +269,126 @@ client-supplied sender fields are ignored.
 
 ## Still not implemented
 
-- `POST /contacts/`, `GET /contacts/`
-- `GET/PATCH /privacy/`
+- `POST /contacts/`, `GET /contacts/` (address-book import)
+- `GET/PATCH /privacy/` (settings UI; the `who_can_message` field is
+  enforced server-side with its default `contacts` value)
 - group conversations (`conversation_type: "group"` is rejected)
 - attachments upload, notifications delivery
+
+## Friends, discovery, blocking, reports
+
+### `GET /users/search/?q=`
+
+Authenticated. Username (exact/prefix/substring) and display-name search,
+exact matches ranked first. Excludes self, suspended accounts and pairs
+with a block in either direction. Results never contain email:
+
+```json
+{"results": [{"id": "uuid", "username": "bob", "display_name": "Bob",
+  "avatar_url": "…", "friendship_status": "none"}]}
+```
+
+`friendship_status`: `none` | `request_sent` | `request_received` |
+`friends` | `blocked` | `blocked_by_them` | `self`.
+`avatar_url` honours the target's `avatar_visibility` privacy setting.
+
+### `POST /friends/requests/`
+
+`{"username": "bob"}` → `201` with the pending request. `400` for self,
+already-friends, duplicate/reverse-pending requests or unavailable
+accounts; `403` when blocked either way or the sender is restricted.
+
+### `GET /friends/requests/received/` · `GET /friends/requests/sent/`
+
+Paginated pending requests (newest first), each with full `sender` /
+`recipient` public payloads.
+
+### `POST /friends/requests/{id}/accept/` · `POST .../reject/`
+
+Recipient only (`403` otherwise). Accept atomically creates the
+symmetric `Friendship` (canonical id order) and cancels any reverse
+pending request; repeats → `400`.
+
+### `DELETE /friends/requests/{id}/`
+
+Sender cancels a pending request.
+
+### `GET /friends/` · `DELETE /friends/{user_id}/`
+
+List friends (`{user, since}` entries) / remove the friendship (either
+side; `404`-style `400` when not friends).
+
+### `POST /blocks/` · `GET /blocks/` · `DELETE /blocks/{user_id}/`
+
+Blocking (`{"username": "bob"}`) is idempotent-ish (`400` if already
+blocked) and **dissolves** any friendship + pending requests between the
+pair. Blocked users disappear from search, cannot send friend requests
+and cannot open conversations with each other.
+
+### `POST /reports/`
+
+`{"username", "reason": spam|harassment|impersonation|scam|other,
+"details"}` → `201` (`status: "open"`).
+
+## Super Admin
+
+Base: `/api/v1/admin/`. Every endpoint requires an administrative
+**role** (seeded: `super_admin`, `moderator`, `support` — see
+`docs/SECURITY.md`) plus the module permission, and returns the standard
+error envelope (`403` without permission). All mutating actions are
+written to `admin_activity_log`.
+
+### `POST /admin/auth/login/`
+
+Dedicated admin login. `{username, password, totp_code?}` →
+`{token, admin: {id, username, roles, permissions, mfa_enabled}}`.
+`401` with `code: invalid_credentials` for bad credentials **or**
+non-admin accounts (no admin enumeration); `401` `code: mfa_required`
+when MFA is enabled but no code supplied.
+
+### `POST /admin/auth/mfa/setup/` · `POST /admin/auth/mfa/verify/`
+
+Authenticated admins. Setup returns `{secret, otpauth_url}` (enables
+nothing yet); verify `{code}` activates TOTP for future logins.
+
+### `GET /admin/auth/me/`
+
+Current admin session: roles + permission codenames.
+
+### `GET /admin/dashboard/`
+
+`dashboard.view` — totals, active/suspended/restricted accounts,
+new registrations (7d), online users (Redis presence, 5-min TTL),
+conversations, groups, pending reports, service health (db/redis).
+
+### `GET /admin/accounts/` · `GET /admin/accounts/{id}/`
+
+`accounts.view` — paginated; `?q=` searches username, display name and
+(email only with `accounts.view_email`); `?status=` filters.
+List rows carry `email: null` unless the admin holds
+`accounts.view_email` (super_admin does; moderator/support do not).
+Detail adds phone number, devices (platform/id/app version/last seen)
+and `open_reports` — never message content.
+
+### `POST /admin/accounts/{id}/{suspend|activate|restrict}/`
+
+`accounts.manage` — sets account status. Suspend also deletes every auth
+token (forced logout) and clears presence. Cannot target yourself; only
+super administrators can modify accounts holding the `super_admin` role.
+
+### `POST /admin/accounts/{id}/verify/`
+
+`accounts.verify` — `{verified: true|false}` toggles email verification.
+
+### `GET /admin/reports/` · `POST /admin/reports/{id}/`
+
+`reports.view` / `reports.manage` — list (`?status=` filter) and transition
+a report to `reviewing` | `resolved` | `dismissed`.
+
+### `GET /admin/audit-logs/`
+
+`audit.view` — append-only admin activity trail (`?action=`, `?actor=`
+filters): actor, action, target, metadata, IP, timestamp.
 
 ## OpenAPI
 

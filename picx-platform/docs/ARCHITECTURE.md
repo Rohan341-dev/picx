@@ -19,7 +19,7 @@ workspace TypeScript packages (no build step — source-level exports).
 ```
 picx-platform/
 ├── apps/
-│   ├── backend/          Django project (ASGI) + 11 domain apps
+│   ├── backend/          Django project (ASGI) + 13 domain apps
 │   ├── web/              Next.js web client
 │   └── mobile/           Expo mobile client (Android/iOS/web)
 ├── packages/
@@ -42,17 +42,19 @@ consumers, health). Business logic is split across domain apps — no single
 
 | App             | Owns                                                     |
 | --------------- | -------------------------------------------------------- |
-| `accounts`      | Custom UUID `User` model                                 |
+| `accounts`      | Custom UUID `User` model (incl. `status` lifecycle)    |
 | `authentication`| Register / login / logout / me endpoints, token issuance |
 | `profiles`      | Display profile; creates Profile+PrivacySetting on signup|
 | `contacts`      | Per-user contact lists                                   |
+| `friends`       | Discovery, friend requests, friendships, blocks, reports |
 | `conversations` | Conversation containers + participants                   |
 | `messages`      | Message rows (sender, client id, body)                   |
 | `attachments`   | Object-storage references for media                      |
 | `groups`        | Group profiles and membership roles                      |
 | `notifications` | In-app notification rows                                 |
 | `devices`       | Device registration / push tokens                        |
-| `privacy`       | Visibility settings and block list                       |
+| `privacy`       | Visibility/message settings and block list               |
+| `adminpanel`    | Super Admin roles, permissions, MFA, dashboard, audit log |
 
 Cross-app references use explicit FKs (`"conversations.Conversation"` etc.).
 The `messages` app registers app label `picx_messages` to avoid colliding

@@ -12,7 +12,9 @@ Connection is configured entirely through environment variables
 ## Tables
 
 All tables below are created by committed migrations
-(`apps/*/migrations/0001_initial.py`).
+(`apps/*/migrations/0001_initial.py` and follow-ups such as
+`accounts.0002`, `friends.0001`, `adminpanel.0001`+`0002_seed_roles`,
+`privacy.0002`).
 
 ### `accounts_user`
 
@@ -25,6 +27,8 @@ Custom user (`AUTH_USER_MODEL = accounts.User`), UUID primary key.
 | email              | varchar(254) | unique                         |
 | phone_number       | varchar(32)  | optional                       |
 | is_email_verified  | boolean      | default false                  |
+| status             | varchar(16)  | `active` \| `restricted` \| `suspended`, default `active` |
+| last_active_at     | timestamptz  | nullable; touched on login/WS  |
 | password           | varchar      | Django hash                     |
 | is_staff / is_active / is_superuser | boolean | Django defaults     |
 | created_at / updated_at | timestamptz |                            |
@@ -126,14 +130,68 @@ from `GET /users/{username}/prekey-bundle/`.
 ### `privacy_setting`
 
 1:1 with user: `last_seen_visibility`, `avatar_visibility`
-(`everyone`|`contacts`|`nobody`), `read_receipts_enabled`,
+(`everyone`|`contacts`|`nobody`), `who_can_message`
+(`everyone`|`contacts`|`nobody`, default `contacts` — enforced on
+direct-conversation creation), `read_receipts_enabled`,
 `typing_indicators_enabled`, `updated_at`. Created with the user via
 signal.
 
 ### `privacy_blocked_user`
 
 `blocker_id`, `blocked_id`, `created_at`. `UNIQUE(blocker_id, blocked_id)`,
-`CHECK (blocker_id <> blocked_id)`.
+`CHECK (blocker_id <> blocked_id)`. Reused as the spec's UserBlock.
+
+### `friends_friendrequest`
+
+| Column         | Notes                                            |
+| -------------- | ------------------------------------------------ |
+| id             | uuid PK                                          |
+| sender_id / recipient_id | FK → user                                 |
+| status         | `pending` \| `accepted` \| `rejected` \| `cancelled` |
+| created_at / updated_at |                                        |
+
+Partial unique: `UNIQUE(sender_id, recipient_id) WHERE status='pending'`
+(re-send after reject is allowed; reverse duplicate rejected in service).
+
+### `friends_friendship`
+
+Canonical-order pair (the service stores `min(user_a, user_b)` first):
+`id (uuid)`, `user_a_id`, `user_b_id`, `created_at`.
+`UNIQUE(user_a_id, user_b_id)`, `CHECK (user_a_id < user_b_id)`.
+
+### `friends_userreport`
+
+`id (uuid)`, `reporter_id`, `reported_id`, `reason`
+(`spam`|`harassment`|`impersonation`|`scam`|`other`), `details`, `status`
+(`open`|`reviewing`|`resolved`|`dismissed`), `created_at`, `updated_at`.
+Index on `status`, `reported_id`.
+
+### `adminpanel_adminpermission`
+
+Seed row per permission codename: `dashboard.view`, `accounts.view`,
+`accounts.view_email`, `accounts.manage`, `accounts.verify`,
+`reports.view`, `reports.manage`, `audit.view`, `roles.manage`.
+`codename (UQ)`, `description`.
+
+### `adminpanel_adminrole`
+
+`id (uuid)`, `name (UQ)` (`super_admin`, `moderator`, `support`),
+`label`, `is_default`. M2M: `adminrole_users` (role↔user),
+`adminrole_permissions` (role↔permission) — seeded by migration
+`0002_seed_roles`. Django superusers implicitly hold every admin
+permission regardless of roles.
+
+### `adminpanel_adminprofile`
+
+1:1 with user (admins only): `totp_secret` (nullable), `mfa_enabled`,
+`created_at`/`updated_at`.
+
+### `adminpanel_adminactivitylog`
+
+Append-only audit trail: `id (uuid)`, `actor_id` (nullable),
+`actor_username` (snapshot), `action`, `target_type`, `target_id`,
+`metadata` (JSONB), `ip_address`, `created_at`. Indexes on `action`,
+`actor_username`, `-created_at`. Written for every admin mutation.
 
 ### Third-party tables
 
@@ -145,10 +203,14 @@ signal.
 ```
 User 1─1 Profile            User 1─1 PrivacySetting
 User 1─* Contact(owner)     User 1─* BlockedUser
+User 1─* FriendRequest (sender/recipient)
+User 1─* Friendship (user_a / user_b)    User 1─* UserReport (reporter/reported)
 User 1─* ConversationParticipant ─* Conversation 1─1 GroupProfile
 Conversation 1─* Message 1─* Attachment
 Conversation 1─* GroupMembership ─* User
 User 1─* Notification       User 1─* Device
+User 1─1 AdminProfile       User *─* AdminRole *─* AdminPermission
+User 1─* AdminActivityLog   User 1─* (snapshot actor_username on log)
 ```
 
 ## Migration policy

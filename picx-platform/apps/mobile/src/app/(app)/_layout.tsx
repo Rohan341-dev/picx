@@ -32,6 +32,9 @@ export default function AppTabsLayout() {
           tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18 }}>⚙️</Text>,
         }}
       />
+      {/* Auxiliary screens — reachable from the Chats/Settings entry points. */}
+      <Tabs.Screen name="friends" options={{ href: null, title: 'Find Friends' }} />
+      <Tabs.Screen name="requests" options={{ href: null, title: 'Requests' }} />
     </Tabs>
   );
 }

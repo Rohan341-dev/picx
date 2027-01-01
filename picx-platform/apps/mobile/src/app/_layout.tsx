@@ -56,6 +56,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
+        <Stack.Screen name="chat" options={{ title: 'Chat' }} />
       </Stack>
     </ThemeProvider>
   );

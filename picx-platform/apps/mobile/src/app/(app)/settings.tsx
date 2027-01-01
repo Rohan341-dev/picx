@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -59,6 +59,26 @@ export default function SettingsScreen() {
         )}
       </View>
 
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>FRIENDS</Text>
+      <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(app)/friends')}
+          style={styles.linkRow}
+        >
+          <Text style={[styles.body, { color: colors.text }]}>Find Friends</Text>
+          <Text style={[styles.chevron, { color: colors.textSecondary }]}>›</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(app)/requests')}
+          style={styles.linkRow}
+        >
+          <Text style={[styles.body, { color: colors.text }]}>Friend requests</Text>
+          <Text style={[styles.chevron, { color: colors.textSecondary }]}>›</Text>
+        </Pressable>
+      </View>
+
       <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>SESSION</Text>
       <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
         <Text style={[styles.body, { color: colors.textSecondary }]}>
@@ -80,5 +100,12 @@ const styles = StyleSheet.create({
   email: { fontSize: 14 },
   meta: { fontSize: 12 },
   body: { fontSize: 14, lineHeight: 20 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 32,
+  },
+  chevron: { fontSize: 20, lineHeight: 20 },
   logoutButton: { alignSelf: 'flex-start', minWidth: 140 },
 });
