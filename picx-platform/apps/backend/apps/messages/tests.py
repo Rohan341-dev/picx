@@ -44,45 +44,30 @@ class MessageRestTests(APITestCase):
         return self.client.post(self.url, payload, format="json")
 
     def test_post_message_persists_and_broadcasts_after_save(self):
+        observed = {}
+
+        def _check_persisted_before_broadcast(*args, **kwargs):
+            # Runs inside the view at broadcast time — the row must exist.
+            observed["count"] = Message.objects.filter(
+                conversation=self.conversation
+            ).count()
+
         with patch("apps.messages.views.get_channel_layer") as layer_factory:
             layer = layer_factory.return_value
-            layer.group_send = AsyncMock()
-
-            # Persist-before-broadcast: assert the row exists at broadcast time.
-            def _assert_persisted_then_broadcast(*args, **kwargs):
-                self.assertTrue(Message.objects.filter(pk=message_id).exists())
-                return async_to_sync(_async_noop)()
-
-            async def _async_noop():
-                return None
+            layer.group_send = AsyncMock(side_effect=_check_persisted_before_broadcast)
 
             response = self._post("persist before broadcast")
-            message_id = response.json()["id"]
-            layer.group_send = AsyncMock(side_effect=_assert_persisted_then_broadcast)
-
-            # Re-run broadcast path with the assertion wired in:
-            from .services import create_message, message_event
-
-            with patch("apps.messages.views.get_channel_layer") as second_factory:
-                second_layer = second_factory.return_value
-                second_layer.group_send = AsyncMock(
-                    side_effect=_assert_persisted_then_broadcast
-                )
-                create_message(
-                    conversation=self.conversation,
-                    sender=self.alice,
-                    client_message_id=str(uuid.uuid4()),
-                    body="again",
-                )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        message_id = response.json()["id"]
         self.assertTrue(Message.objects.filter(pk=message_id).exists())
+
         layer.group_send.assert_awaited_once()
         group_name, event = layer.group_send.await_args.args
         self.assertEqual(group_name, f"conversation.{self.conversation.pk}")
         self.assertEqual(event["type"], "chat.message")
         self.assertEqual(event["message"]["id"], message_id)
-        second_layer.group_send.assert_awaited_once()
+        self.assertEqual(observed.get("count"), 1)
 
     def test_duplicate_client_message_id_is_idempotent(self):
         first = self._post("only once", client_message_id="dup-1")
