@@ -43,6 +43,13 @@ class UserDiscoveryTests(APITestCase):
         results = response.json()["results"]
         self.assertIn("bobby", [r["username"] for r in results])
 
+    def test_search_strips_at_prefix(self):
+        response = self.client.get("/api/v1/users/search/", {"q": "@bob"})
+        results = response.json()["results"]
+        self.assertIn("bobby", [r["username"] for r in results])
+        response = self.client.get("/api/v1/users/search/", {"q": " @bob "})
+        self.assertIn("bobby", [r["username"] for r in response.json()["results"]])
+
     def test_search_never_exposes_email(self):
         response = self.client.get("/api/v1/users/search/", {"q": "bob"})
         for row in response.json()["results"]:

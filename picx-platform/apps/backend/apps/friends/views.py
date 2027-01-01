@@ -27,7 +27,7 @@ class UserSearchView(APIView):
     """GET /users/search/?q= — discovery without exposing emails."""
 
     def get(self, request, version: str | None = None):
-        query = (request.query_params.get("q") or "").strip()
+        query = (request.query_params.get("q") or "").strip().lstrip("@").strip()
         if not query:
             return Response({"results": []})
 
