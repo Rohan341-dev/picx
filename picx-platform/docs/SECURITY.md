@@ -45,23 +45,35 @@ done and reviewed.
 - CORS is allow-list driven (`PICX_CORS_ALLOWED_ORIGINS`); credentials
   allowed only for listed origins.
 - WebSocket connections are validated with `AllowedHostsOriginValidator`
-  — origins outside `ALLOWED_HOSTS` are rejected with 403.
+  — origins outside `ALLOWED_HOSTS` are rejected with 403. Conversation
+  sockets additionally require a valid auth token and active participant
+  membership (close codes 4401/4403); sender identity comes from the
+  socket, never from client payload fields.
 
 ### Application hygiene
 
 - UUID primary keys for user-facing entities (no enumerable sequential ids).
 - Idempotent message sends via `UNIQUE(sender_id, client_message_id)`
-  (prevents duplicate rows from client retries).
+  (prevents duplicate rows from client retries); duplicates are never
+  re-broadcast.
+- Conversation reads/writes are participant-checked on every REST call
+  and WS connect; non-members receive 404 (no existence leak).
 - Block list (`privacy_blocked_user`) and per-user privacy settings exist
-  at the schema level for the messaging phase to enforce.
+  at the schema level but are **not yet enforced** on conversation
+  creation or messaging.
 - Error responses use a stable envelope; internal exceptions are not
   leaked (DRF/Django default handlers wrapped by
   `picx_backend.exceptions.api_exception_handler`).
+- Logging never records message bodies, tokens or key material.
 
 ## Not yet implemented (planned, do not claim otherwise)
 
-- **End-to-end encryption** — see `docs/ENCRYPTION.md`. Private chat
-  message bodies are currently stored as ordinary text server-side.
+- **End-to-end encryption** — see `docs/ENCRYPTION.md`. Key distribution
+  (device identity keys, signed/one-time prekeys, prekey bundles) and
+  ciphertext transport exist, but no client encrypts yet: private chat
+  message bodies are still stored as ordinary text server-side by default.
+- Enforcing ciphertext-only storage for private conversations (server
+  cannot yet verify that a body is opaque).
 - Email verification and password reset flows.
 - Refresh-token rotation / short-lived access tokens (current tokens are
   long-lived until logout; device-scoped revocation is planned with the
