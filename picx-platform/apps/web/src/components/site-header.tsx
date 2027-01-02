@@ -33,6 +33,17 @@ export function SiteHeader() {
   const isAuthPage = pathname === "/login" || pathname === "/register";
   // The admin panel has its own session and navigation; keep the user header quiet.
   const isAdminArea = pathname.startsWith("/admin");
+  // The messenger renders its own full-height shell (nav sidebar + panels).
+  const isMessengerArea =
+    pathname.startsWith("/chat") ||
+    pathname.startsWith("/friends") ||
+    pathname.startsWith("/contacts") ||
+    pathname.startsWith("/groups") ||
+    pathname.startsWith("/archived") ||
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings");
+
+  if (isMessengerArea) return null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
