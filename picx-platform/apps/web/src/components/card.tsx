@@ -12,7 +12,7 @@ export function Card({
   return (
     <div
       className={cx(
-        "rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900",
+        "rounded-xl border border-line bg-surface shadow-sm",
         className,
       )}
     >
@@ -33,13 +33,11 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {subtitle}
-          </p>
+          <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
         ) : null}
       </div>
       {actions}
