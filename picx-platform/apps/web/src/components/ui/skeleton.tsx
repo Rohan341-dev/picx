@@ -5,14 +5,20 @@ export function Skeleton({
   rounded = "md",
 }: {
   className?: string;
-  rounded?: "sm" | "md" | "full";
+  rounded?: "sm" | "md" | "lg" | "full";
 }) {
   return (
     <div
       aria-hidden
       className={cx(
         "animate-pulse bg-line",
-        rounded === "full" ? "rounded-full" : rounded === "sm" ? "rounded" : "rounded-lg",
+        rounded === "full"
+          ? "rounded-full"
+          : rounded === "sm"
+            ? "rounded"
+            : rounded === "lg"
+              ? "rounded-xl"
+              : "rounded-lg",
         className,
       )}
     />
