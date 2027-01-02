@@ -1,6 +1,7 @@
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
 
 import { cx } from "@picx/shared-utils";
+import { twMerge } from "tailwind-merge";
 
 const fieldClasses =
   "w-full rounded-lg border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-ink-faint picx-focus-ring transition-colors";
@@ -48,9 +49,8 @@ export function Input({ invalid, className, ...props }: InputProps) {
   return (
     <input
       aria-invalid={invalid || undefined}
-      className={cx(
-        fieldClasses,
-        invalid && "border-red-500 dark:border-red-500",
+      className={twMerge(
+        cx(fieldClasses, invalid && "border-red-500 dark:border-red-500"),
         className,
       )}
       {...props}
@@ -60,13 +60,15 @@ export function Input({ invalid, className, ...props }: InputProps) {
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   invalid?: boolean;
+  /** React 19 passes `ref` as a plain prop to function components. */
+  ref?: Ref<HTMLTextAreaElement>;
 }
 
 export function Textarea({ invalid, className, ...props }: TextareaProps) {
   return (
     <textarea
       aria-invalid={invalid || undefined}
-      className={cx(fieldClasses, "min-h-24 resize-y", className)}
+      className={twMerge(cx(fieldClasses, "min-h-24 resize-y"), className)}
       {...props}
     />
   );

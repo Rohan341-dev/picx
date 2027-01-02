@@ -5,13 +5,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
+  type TextInputKeyPressEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { SkeletonBlock } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { useThemeColors } from '@/hooks/use-theme';
 import { ApiError, apiRequest } from '@/lib/api-client';
@@ -23,6 +27,8 @@ import { formatClockTime } from '@picx/shared-utils';
 import { WS_CLOSE_CODES } from '@picx/api-types';
 import type {
   ConversationClientMessage,
+  ConversationDTO,
+  ConversationParticipantDTO,
   ConversationServerMessage,
   MessageDTO,
   UserDTO,
@@ -33,8 +39,22 @@ const TYPING_CLEAR_MS = 4000;
 const MAX_RETRY_DELAY_MS = 10_000;
 const SESSION_REDIRECT_MS = 700;
 
+const QUICK_EMOJI = [
+  '😀',
+  '👍',
+  '❤️',
+  '😂',
+  '🎉',
+  '✅',
+  '🔥',
+  '🙏',
+  '😊',
+  '🚀',
+] as const;
+
 type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
 type FatalReason = 'session_expired' | 'not_member';
+type DeliveryState = 'Sending…' | 'Sent' | 'Read';
 
 export default function ChatScreen() {
   const colors = useThemeColors();
@@ -55,6 +75,8 @@ export default function ChatScreen() {
   const [typingUsername, setTypingUsername] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [fatal, setFatal] = useState<FatalReason | null>(null);
+  const [participants, setParticipants] = useState<ConversationParticipantDTO[]>([]);
+  const [peerLastReadAt, setPeerLastReadAt] = useState<string | null>(null);
 
   const aliveRef = useRef(true);
   const myUserIdRef = useRef<string | null>(null);
@@ -144,7 +166,14 @@ export default function ChatScreen() {
           );
         }
         break;
-      case 'chat.receipt':
+      case 'chat.receipt': {
+        // Our own receipt is echoed back to the group — only track the peer.
+        const mine = myUserIdRef.current;
+        if (mine && frame.user_id !== mine) {
+          setPeerLastReadAt(frame.last_read_at);
+        }
+        break;
+      }
       case 'pong':
       case 'error':
         break;
@@ -284,6 +313,20 @@ export default function ChatScreen() {
           handleSessionExpired();
         }
       });
+
+    // Participants carry both sides' `last_read_at` — used for the unread
+    // divider and the initial delivery state.
+    if (conversationId) {
+      apiRequest<ConversationDTO>(`/conversations/${conversationId}/`, {
+        signal: controller.signal,
+      })
+        .then((conversation) => {
+          if (!aborted()) setParticipants(conversation.participants);
+        })
+        .catch(() => {
+          // Optional — read state falls back to live `chat.receipt` frames.
+        });
+    }
 
     setLoading(true);
     fetchMessages(conversationId, undefined, controller.signal)
@@ -447,42 +490,152 @@ export default function ChatScreen() {
 
   const canSend = Boolean(draft.trim()) && Boolean(myUserId) && !fatal;
 
+  // Seed the peer's read position from the conversation payload — live
+  // `chat.receipt` frames win once they arrive.
+  useEffect(() => {
+    if (!myUserId || participants.length === 0) return;
+    const peer = participants.find(
+      (participant) => participant.user !== myUserId,
+    );
+    setPeerLastReadAt((current) => current ?? peer?.last_read_at ?? null);
+  }, [myUserId, participants]);
+
+  /** My read position — drives the "Unread messages" divider. */
+  const myLastReadAt = myUserId
+    ? (participants.find((participant) => participant.user === myUserId)
+        ?.last_read_at ?? null)
+    : null;
+
+  /** Newest own message — the only one that carries a delivery state. */
+  const lastMine =
+    messages.find(
+      (message) => message.sender !== null && message.sender === myUserId,
+    ) ?? null;
+
+  /**
+   * Oldest peer message I have not read yet. Null when there is nothing to
+   * separate (never read anything in view, or everything already read).
+   */
+  const unreadDividerId = (() => {
+    if (!myLastReadAt || messages.length === 0) return null;
+    const readAt = Date.parse(myLastReadAt);
+    if (!Number.isFinite(readAt)) return null;
+    const oldest = Math.min(
+      ...messages.map((message) => Date.parse(message.created_at)),
+    );
+    if (readAt < oldest) return null;
+    const firstUnreadPeer = [...messages]
+      .reverse()
+      .find(
+        (message) =>
+          message.sender !== null &&
+          message.sender !== myUserId &&
+          Date.parse(message.created_at) > readAt,
+      );
+    return firstUnreadPeer ? firstUnreadPeer.id : null;
+  })();
+
+  function deliveryState(message: MessageDTO): DeliveryState {
+    if (message.id.startsWith('local-')) return 'Sending…';
+    const readAt = peerLastReadAt ? Date.parse(peerLastReadAt) : Number.NaN;
+    if (Number.isFinite(readAt) && readAt >= Date.parse(message.created_at)) {
+      return 'Read';
+    }
+    return 'Sent';
+  }
+
+  function handleComposerKeyPress(event: TextInputKeyPressEvent): void {
+    // Web: Enter sends, Shift+Enter inserts a newline. Native keeps the
+    // default multiline behaviour (Enter inserts a newline).
+    if (Platform.OS !== 'web') return;
+    const key = event.nativeEvent as unknown as {
+      key?: string;
+      shiftKey?: boolean;
+      isComposing?: boolean;
+    };
+    if (key.key !== 'Enter' || key.shiftKey || key.isComposing) return;
+    event.preventDefault();
+    void handleSend();
+  }
+
+  function appendEmoji(emoji: string): void {
+    handleDraftChange(`${draft}${emoji}`);
+  }
+
   function renderMessage({ item }: { item: MessageDTO }) {
     const mine = item.sender !== null && item.sender === myUserId;
+    const showUnreadDivider = item.id === unreadDividerId;
+    const showDelivery = Boolean(lastMine) && item.id === lastMine?.id;
+    const delivery = showDelivery ? deliveryState(item) : null;
+
     return (
-      <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
-        <View
-          style={[
-            styles.bubble,
-            {
-              backgroundColor: mine ? colors.primary : colors.backgroundElement,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <ThemedText
-            type="small"
-            style={{
-              color: mine ? colors.primaryText : colors.text,
-              fontSize: 15,
-              lineHeight: 21,
-            }}
+      <>
+        {showUnreadDivider ? (
+          <View
+            style={styles.dividerRow}
+            accessibilityLabel="Unread messages"
+            accessible
           >
-            {item.body}
-          </ThemedText>
-          <ThemedText
-            type="small"
-            style={{
-              fontSize: 11,
-              color: mine ? colors.primaryText : colors.textSecondary,
-              opacity: mine ? 0.75 : 1,
-              alignSelf: mine ? 'flex-end' : 'flex-start',
-            }}
+            <View
+              style={[styles.dividerLine, { backgroundColor: colors.border }]}
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              Unread messages
+            </ThemedText>
+            <View
+              style={[styles.dividerLine, { backgroundColor: colors.border }]}
+            />
+          </View>
+        ) : null}
+        <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
+          <View
+            style={[
+              styles.bubble,
+              {
+                backgroundColor: mine ? colors.primary : colors.backgroundElement,
+                borderColor: colors.border,
+              },
+            ]}
           >
-            {formatClockTime(item.created_at)}
-          </ThemedText>
+            <ThemedText
+              type="small"
+              style={{
+                color: mine ? colors.primaryText : colors.text,
+                fontSize: 15,
+                lineHeight: 21,
+              }}
+            >
+              {item.body}
+            </ThemedText>
+            <ThemedText
+              type="small"
+              style={{
+                fontSize: 11,
+                color: mine ? colors.primaryText : colors.textSecondary,
+                opacity: mine ? 0.75 : 1,
+                alignSelf: mine ? 'flex-end' : 'flex-start',
+              }}
+            >
+              {formatClockTime(item.created_at)}
+            </ThemedText>
+            {delivery ? (
+              <ThemedText
+                type="small"
+                accessibilityLabel={`Message ${delivery}`}
+                style={{
+                  fontSize: 11,
+                  lineHeight: 14,
+                  color: mine ? colors.primaryText : colors.textSecondary,
+                  opacity: 0.85,
+                  alignSelf: 'flex-end',
+                }}
+              >
+                {delivery}
+              </ThemedText>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </>
     );
   }
 
@@ -508,9 +661,30 @@ export default function ChatScreen() {
   }
 
   function renderEmpty() {
+    if (loading) {
+      return (
+        <View
+          style={styles.skeletonList}
+          accessible
+          accessibilityLabel="Loading messages"
+        >
+          {[68, 52, 60, 44].map((width, index) => (
+            <View
+              key={width}
+              style={[
+                styles.skeletonRow,
+                index % 2 === 1 && styles.skeletonRowEnd,
+              ]}
+            >
+              <SkeletonBlock width={`${width}%`} height={58} radius={14} />
+            </View>
+          ))}
+        </View>
+      );
+    }
     return (
       <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
-        {loading ? 'Loading…' : 'No messages yet. Say hi!'}
+        No messages yet. Say hi!
       </ThemedText>
     );
   }
@@ -538,8 +712,10 @@ export default function ChatScreen() {
             </ThemedText>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Retry connection"
               onPress={() => reconnectRef.current()}
               hitSlop={8}
+              style={styles.bannerAction}
             >
               <ThemedText type="smallBold" style={{ color: colors.primary }}>
                 Retry
@@ -609,30 +785,64 @@ export default function ChatScreen() {
             </View>
 
             <View
-              style={[styles.composer, { borderTopColor: colors.border }]}
+              style={[styles.composerArea, { borderTopColor: colors.border }]}
             >
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.backgroundElement,
-                    borderColor: colors.border,
-                    color: colors.text,
-                  },
-                ]}
-                value={draft}
-                onChangeText={handleDraftChange}
-                placeholder={peerName ? `Message @${peerName}` : 'Message'}
-                placeholderTextColor={colors.textSecondary}
-                accessibilityLabel="Message"
-                multiline
-              />
-              <Button
-                label="Send"
-                onPress={() => void handleSend()}
-                disabled={!canSend}
-                style={styles.sendButton}
-              />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.emojiRow}
+                accessibilityLabel="Quick emoji"
+              >
+                {QUICK_EMOJI.map((emoji) => (
+                  <Pressable
+                    key={emoji}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Insert ${emoji}`}
+                    onPress={() => appendEmoji(emoji)}
+                    style={({ pressed }) => [
+                      styles.emojiButton,
+                      pressed && {
+                        backgroundColor: colors.backgroundSelected,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.emojiText}>{emoji}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              <View style={styles.composer}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.backgroundElement,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={draft}
+                  onChangeText={handleDraftChange}
+                  onKeyPress={handleComposerKeyPress}
+                  placeholder={peerName ? `Message @${peerName}` : 'Message'}
+                  placeholderTextColor={colors.textSecondary}
+                  accessibilityLabel="Message"
+                  accessibilityHint={
+                    Platform.OS === 'web'
+                      ? 'Press Enter to send, Shift+Enter for a new line'
+                      : undefined
+                  }
+                  multiline
+                  textAlignVertical="top"
+                />
+                <Button
+                  label="Send"
+                  onPress={() => void handleSend()}
+                  disabled={!canSend}
+                  style={styles.sendButton}
+                />
+              </View>
             </View>
           </>
         )}
@@ -654,6 +864,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  bannerAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -661,7 +872,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  backButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
+  backButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
   error: { paddingHorizontal: 16, paddingTop: 8 },
   listContent: { paddingVertical: 8 },
   emptyList: {
@@ -670,8 +881,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   empty: { textAlign: 'center' },
+  skeletonList: { gap: 10, paddingVertical: 8 },
+  skeletonRow: { flexDirection: 'row' },
+  skeletonRowEnd: { justifyContent: 'flex-end' },
   earlierRow: { alignItems: 'center', gap: 8, paddingVertical: 12 },
-  earlierButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
+  earlierButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  dividerLine: { flex: 1, height: 1 },
   bubbleRow: {
     flexDirection: 'row',
     paddingHorizontal: 12,
@@ -688,23 +910,37 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   typingRow: { paddingHorizontal: 16, minHeight: 20 },
+  composerArea: {
+    borderTopWidth: 1,
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 10,
+    gap: 4,
+  },
+  emojiRow: { gap: 4, paddingBottom: 2, alignItems: 'center' },
+  emojiButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  emojiText: { fontSize: 22, lineHeight: 26 },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderTopWidth: 1,
   },
   input: {
     flex: 1,
     minHeight: 44,
-    maxHeight: 120,
+    maxHeight: 144,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
+    lineHeight: 20,
   },
   sendButton: { minHeight: 44, paddingHorizontal: 18 },
 });

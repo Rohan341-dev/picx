@@ -1,28 +1,18 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Shared fonts, spacing and layout constants for the mobile app.
+ *
+ * The colour palette lives in `@/theme/brand` and is re-exported here so the
+ * themed-* helpers keep a single import surface (`useThemeColors` reads the
+ * same palette at runtime).
  */
 
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
-} as const;
+import { Colors } from '@/theme/brand';
+
+export { Colors };
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 

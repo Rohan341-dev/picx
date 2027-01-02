@@ -340,6 +340,8 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: 10,
     borderRadius: 8,
   },
@@ -354,6 +356,6 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  rowButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
+  rowButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
   empty: { alignItems: 'center', gap: 12, paddingVertical: 16 },
 });

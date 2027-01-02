@@ -15,6 +15,7 @@ export function TextField({ label, error, hint, style, ...props }: TextFieldProp
     <View style={styles.wrapper}>
       <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={colors.textSecondary}
         autoCapitalize="none"
         autoCorrect={false}

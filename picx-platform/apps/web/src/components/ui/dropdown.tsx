@@ -29,10 +29,18 @@ interface DropdownProps {
   }) => ReactNode;
   children: ReactNode;
   align?: "start" | "end";
+  /** Which side of the trigger the menu opens on. Defaults to below. */
+  side?: "top" | "bottom";
   label?: string;
 }
 
-export function Dropdown({ trigger, children, align = "end", label }: DropdownProps) {
+export function Dropdown({
+  trigger,
+  children,
+  align = "end",
+  side = "bottom",
+  label,
+}: DropdownProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -69,8 +77,9 @@ export function Dropdown({ trigger, children, align = "end", label }: DropdownPr
             role="menu"
             aria-label={label}
             className={cx(
-              "absolute z-40 mt-1 min-w-44 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg",
+              "absolute z-40 min-w-44 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg",
               align === "end" ? "right-0" : "left-0",
+              side === "top" ? "bottom-full mb-1" : "mt-1",
             )}
           >
             {children}

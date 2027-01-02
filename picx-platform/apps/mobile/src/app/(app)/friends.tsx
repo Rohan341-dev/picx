@@ -306,5 +306,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   respondRow: { flexDirection: 'row', gap: 8 },
-  rowButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8 },
+  rowButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
 });

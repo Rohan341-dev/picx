@@ -65,7 +65,7 @@ export default function LoginScreen() {
       <View style={styles.form}>
         {formError ? (
           <View style={[styles.banner, { backgroundColor: colors.danger }]}>
-            <Text style={styles.bannerText}>{formError}</Text>
+            <Text style={[styles.bannerText, { color: colors.primaryText }]}>{formError}</Text>
           </View>
         ) : null}
 
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15 },
   form: { gap: 16, marginTop: 24 },
   banner: { borderRadius: 10, padding: 12 },
-  bannerText: { color: '#ffffff', fontSize: 14 },
+  bannerText: { fontSize: 14 },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',

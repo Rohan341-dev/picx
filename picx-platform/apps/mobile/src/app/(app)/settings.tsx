@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { ThemedText } from '@/components/themed-text';
 import { useThemeColors } from '@/hooks/use-theme';
 import { apiRequest } from '@/lib/api-client';
 import { clearToken } from '@/lib/auth';
@@ -39,51 +40,92 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>ACCOUNT</Text>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        accessibilityRole="header"
+        style={styles.sectionTitle}
+      >
+        ACCOUNT
+      </ThemedText>
       <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
         {error ? (
-          <Text style={{ color: colors.danger }}>{error}</Text>
+          <ThemedText type="small" style={{ color: colors.danger }}>
+            {error}
+          </ThemedText>
         ) : user ? (
           <View style={styles.userRow}>
             <Avatar name={user.username} size={52} />
             <View style={styles.userInfo}>
-              <Text style={[styles.username, { color: colors.text }]}>{user.username}</Text>
-              <Text style={[styles.email, { color: colors.textSecondary }]}>{user.email}</Text>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              <ThemedText type="smallBold" style={styles.username}>
+                {user.username}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {user.email}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.meta}>
                 Joined {new Date(user.date_joined).toLocaleDateString()}
-              </Text>
+              </ThemedText>
             </View>
           </View>
         ) : (
-          <Text style={{ color: colors.textSecondary }}>Loading…</Text>
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
         )}
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>FRIENDS</Text>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        accessibilityRole="header"
+        style={styles.sectionTitle}
+      >
+        FRIENDS
+      </ThemedText>
       <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Find Friends"
           onPress={() => router.push('/(app)/friends')}
-          style={styles.linkRow}
+          style={({ pressed }) => [
+            styles.linkRow,
+            pressed && { opacity: 0.7 },
+          ]}
         >
-          <Text style={[styles.body, { color: colors.text }]}>Find Friends</Text>
-          <Text style={[styles.chevron, { color: colors.textSecondary }]}>›</Text>
+          <ThemedText type="small">Find Friends</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
+            ›
+          </ThemedText>
         </Pressable>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Friend requests"
           onPress={() => router.push('/(app)/requests')}
-          style={styles.linkRow}
+          style={({ pressed }) => [
+            styles.linkRow,
+            pressed && { opacity: 0.7 },
+          ]}
         >
-          <Text style={[styles.body, { color: colors.text }]}>Friend requests</Text>
-          <Text style={[styles.chevron, { color: colors.textSecondary }]}>›</Text>
+          <ThemedText type="small">Friend requests</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
+            ›
+          </ThemedText>
         </Pressable>
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>SESSION</Text>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        accessibilityRole="header"
+        style={styles.sectionTitle}
+      >
+        SESSION
+      </ThemedText>
       <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: colors.border }]}>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
+        <ThemedText type="small" themeColor="textSecondary">
           Log out of this device. You will need your password to log back in.
-        </Text>
+        </ThemedText>
         <Button label="Log out" variant="danger" onPress={handleLogout} style={styles.logoutButton} />
       </View>
     </View>
@@ -96,15 +138,14 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 12 },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   userInfo: { gap: 2 },
-  username: { fontSize: 17, fontWeight: '700' },
-  email: { fontSize: 14 },
-  meta: { fontSize: 12 },
-  body: { fontSize: 14, lineHeight: 20 },
+  username: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
+  meta: { fontSize: 12, lineHeight: 18 },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 32,
+    minHeight: 44,
+    paddingVertical: 4,
   },
   chevron: { fontSize: 20, lineHeight: 20 },
   logoutButton: { alignSelf: 'flex-start', minWidth: 140 },
