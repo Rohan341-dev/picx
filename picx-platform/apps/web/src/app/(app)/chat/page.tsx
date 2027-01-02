@@ -71,6 +71,14 @@ function ChatPageInner() {
     setAutoId(conversations[0]?.id ?? null);
   }, [paramId, autoId, listLoading, conversations]);
 
+  // Leaving ?conversation= (browser back) returns to the list.
+  const previousParamRef = useRef<string | null>(paramId);
+  useEffect(() => {
+    const previous = previousParamRef.current;
+    previousParamRef.current = paramId;
+    if (previous && !paramId) setAutoId(null);
+  }, [paramId]);
+
   const selectedId = paramId ?? autoId;
   const selected = selectedId
     ? (conversations.find((c) => c.id === selectedId) ?? null)
@@ -78,9 +86,11 @@ function ChatPageInner() {
 
   const select = useCallback(
     (id: string) => {
-      if (paramId === id) return;
-      setAutoId(null);
-      router.replace(`/chat?conversation=${id}`, { scroll: false });
+      // Select locally first so the pane switches without waiting on navigation.
+      setAutoId(id);
+      if (paramId !== id) {
+        router.replace(`/chat?conversation=${id}`, { scroll: false });
+      }
     },
     [paramId, router],
   );

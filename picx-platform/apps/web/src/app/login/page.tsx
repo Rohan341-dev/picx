@@ -84,15 +84,18 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-          {formError ? (
-            <p
-              role="alert"
-              aria-live="assertive"
-              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
-            >
-              {formError}
-            </p>
-          ) : null}
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className={
+              formError
+                ? "rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
+                : "sr-only"
+            }
+          >
+            {formError}
+          </div>
 
           <FieldWrapper label="Username" htmlFor="username" error={errors.username}>
             <Input
