@@ -5,20 +5,44 @@
 
 export const brand = {
   blue: {
-    50: "#eff6ff",
-    100: "#dbeafe",
-    200: "#bfdbfe",
+    50: "#f0f6ff",
+    100: "#dcebff",
+    200: "#bfdcfe",
     300: "#93c5fd",
-    400: "#60a5fa",
-    500: "#3b82f6",
-    600: "#2563eb",
-    700: "#1d4ed8",
-    800: "#1e40af",
-    900: "#1e3a8a",
-    950: "#172554",
+    400: "#63a3f9",
+    500: "#2784f5",
+    600: "#1769e8",
+    700: "#1458c9",
+    800: "#1648a3",
+    900: "#173d84",
+    950: "#102a5e",
   },
   white: "#ffffff",
 } as const;
+
+/** Semantic surfaces / ink for light and dark themes. */
+export const theme = {
+  light: {
+    canvas: "#f6f8fc",
+    surface: "#ffffff",
+    surface2: "#f6f8fc",
+    ink: "#172033",
+    inkMuted: "#788397",
+    inkFaint: "#a3abbc",
+    line: "#e8edf5",
+  },
+  dark: {
+    canvas: "#101827",
+    surface: "#172033",
+    surface2: "#1c2637",
+    ink: "#e8edf5",
+    inkMuted: "#8b96ab",
+    inkFaint: "#5d6980",
+    line: "#26324a",
+  },
+} as const;
+
+export const accent = "#2784f5";
 
 export const neutral = {
   0: "#ffffff",
