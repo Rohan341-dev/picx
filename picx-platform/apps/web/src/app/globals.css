@@ -2,21 +2,69 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ---------------------------------------------------------------------------
+   picX design tokens — light theme
+   Primary #1769E8 · Accent #2784F5 · Canvas #F6F8FC · Ink #172033
+--------------------------------------------------------------------------- */
 :root {
-  --picx-brand-50: #eff6ff;
-  --picx-brand-100: #dbeafe;
-  --picx-brand-200: #bfdbfe;
+  --picx-canvas: #f6f8fc;
+  --picx-surface: #ffffff;
+  --picx-surface-2: #f6f8fc;
+  --picx-ink: #172033;
+  --picx-ink-muted: #788397;
+  --picx-ink-faint: #a3abbc;
+  --picx-line: #e8edf5;
+  --picx-accent: #2784f5;
+
+  --picx-brand-50: #f0f6ff;
+  --picx-brand-100: #dcebff;
+  --picx-brand-200: #bfdcfe;
   --picx-brand-300: #93c5fd;
-  --picx-brand-400: #60a5fa;
-  --picx-brand-500: #3b82f6;
-  --picx-brand-600: #2563eb;
-  --picx-brand-700: #1d4ed8;
-  --picx-brand-800: #1e40af;
-  --picx-brand-900: #1e3a8a;
-  --picx-brand-950: #172554;
+  --picx-brand-400: #63a3f9;
+  --picx-brand-500: #2784f5;
+  --picx-brand-600: #1769e8;
+  --picx-brand-700: #1458c9;
+  --picx-brand-800: #1648a3;
+  --picx-brand-900: #173d84;
+  --picx-brand-950: #102a5e;
+}
+
+/* ---------------------------------------------------------------------------
+   Dark theme
+--------------------------------------------------------------------------- */
+.dark {
+  --picx-canvas: #101827;
+  --picx-surface: #172033;
+  --picx-surface-2: #1c2637;
+  --picx-ink: #e8edf5;
+  --picx-ink-muted: #8b96ab;
+  --picx-ink-faint: #5d6980;
+  --picx-line: #26324a;
+  --picx-accent: #2784f5;
+
+  --picx-brand-50: #102a5e;
+  --picx-brand-100: #123070;
+  --picx-brand-200: #14388a;
+  --picx-brand-300: #1648a3;
+  --picx-brand-400: #1758c4;
+  --picx-brand-500: #2784f5;
+  --picx-brand-600: #4d97f7;
+  --picx-brand-700: #7ab4fa;
+  --picx-brand-800: #a6cbfc;
+  --picx-brand-900: #cfe2fe;
+  --picx-brand-950: #e8f2ff;
 }
 
 @theme inline {
+  --color-canvas: var(--picx-canvas);
+  --color-surface: var(--picx-surface);
+  --color-surface-2: var(--picx-surface-2);
+  --color-ink: var(--picx-ink);
+  --color-ink-muted: var(--picx-ink-muted);
+  --color-ink-faint: var(--picx-ink-faint);
+  --color-line: var(--picx-line);
+  --color-accent: var(--picx-accent);
+
   --color-brand-50: var(--picx-brand-50);
   --color-brand-100: var(--picx-brand-100);
   --color-brand-200: var(--picx-brand-200);
@@ -40,14 +88,21 @@ html {
 body {
   min-height: 100%;
   font-family: var(--font-sans);
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: var(--picx-canvas);
+  color: var(--picx-ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.dark body {
-  background-color: #020617;
-  color: #e2e8f0;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer components {
@@ -55,6 +110,23 @@ body {
     @apply outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
   }
   .dark .picx-focus-ring {
-    @apply ring-offset-slate-950;
+    @apply ring-offset-canvas;
   }
+}
+
+/* Thin, calm scrollbars for the messenger panels */
+.picx-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--picx-ink-faint) transparent;
+}
+.picx-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.picx-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--picx-ink-faint) 55%, transparent);
+  border-radius: 999px;
+}
+.picx-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
