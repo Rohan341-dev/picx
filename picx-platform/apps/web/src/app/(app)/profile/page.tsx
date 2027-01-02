@@ -9,7 +9,6 @@ import { SectionCard } from "@/components/settings/section-card";
 import {
   Card,
   ErrorState,
-  Skeleton,
   SkeletonList,
 } from "@/components/ui";
 import { ApiError, apiRequest } from "@/lib/api-client";
