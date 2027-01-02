@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { cx } from "@picx/shared-utils";
 
 const fieldClasses =
-  "w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 picx-focus-ring transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500";
+  "w-full rounded-lg border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-ink-faint picx-focus-ring transition-colors";
 
 interface FieldWrapperProps {
   label: string;
