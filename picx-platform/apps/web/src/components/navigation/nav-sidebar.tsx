@@ -92,10 +92,10 @@ export function NavSidebar() {
             <Avatar name={me?.username ?? "?"} size="sm" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-ink">
-                {me?.display_name || me?.username || "…"}
+                {me?.username || "…"}
               </span>
               <span className="block truncate text-xs text-ink-muted">
-                @{me?.username ?? ""}
+                {me?.email ? "Signed in" : "\u00a0"}
               </span>
             </span>
           </Link>
