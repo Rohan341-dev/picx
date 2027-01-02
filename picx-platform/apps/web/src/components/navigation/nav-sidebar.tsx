@@ -95,7 +95,7 @@ export function NavSidebar() {
                 {me?.username || "…"}
               </span>
               <span className="block truncate text-xs text-ink-muted">
-                {me?.email ? "Signed in" : "\u00a0"}
+                Your profile
               </span>
             </span>
           </Link>
