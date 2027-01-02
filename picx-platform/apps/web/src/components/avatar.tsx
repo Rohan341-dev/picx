@@ -1,9 +1,9 @@
 import { initialsOf, cx } from "@picx/shared-utils";
 
 const palette = [
-  "bg-brand-100 text-brand-800 dark:bg-brand-900 dark:text-brand-200",
-  "bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200",
-  "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
+  "bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-200",
+  "bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300",
+  "bg-surface-2 text-brand-700 dark:bg-surface-2 dark:text-brand-300",
 ];
 
 function colorFor(seed: string): string {
