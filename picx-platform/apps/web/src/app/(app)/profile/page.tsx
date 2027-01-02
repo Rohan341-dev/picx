@@ -81,7 +81,7 @@ export default function ProfilePage() {
               <Avatar
                 name={me.username}
                 size="lg"
-                className="h-20 w-20 text-2xl"
+                className="h-20! w-20! text-2xl!"
               />
               <div className="min-w-0">
                 <p className="truncate text-lg font-semibold text-ink">
